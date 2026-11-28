@@ -60,8 +60,16 @@ printf '%s' "$resp" | grep -oE '(^|[^A-Za-z0-9_]|\\[nrt])[A-Za-z_][A-Za-z0-9_]*(
 # be told apart (2026-11-17/18, three false positives): a git ref ending in -password in a PR
 # listing (`feature/X-admin-password<TAB><sha|title>`; prefix-anchored, so an SSM path
 # `/yourproduct/prod/db-password` still fires), and a row the source masked itself (`<hidden>` a column on).
-printf '%s' "$resp" | grep -oiE '[^[:space:]"\\]*(pass(word)?|pwd|secret)[A-Za-z0-9_.-]*(	|\\t)[^#$<[%{(`.*"\\[:space:]][^	"\\[:space:]]{3,}((	|\\t)[^	\\]{0,40}){0,2}' \
-  | grep -viE '^[^	\\]*(	|\\t)(null|none|true|false|sensitive(=[A-Za-z]+)?|\*+)((	|\\t)|$)' \
+# The name token must start after a real separator or a JSON escape (`\t`/`\n`): unanchored, a
+# tojson'd row `52\tfeature/...-password` began at the escape's `t` and dodged the ref
+# exclusion (suite red 2026-11-17..22); the anchor is stripped before the filters. Also not
+# credentials (gaps review 2026-11-24): a Lambda NAME with "Secrets" in it followed by its
+# runtime column (`aws lambda list-functions --output text`), and Cognito auth-flow names
+# (`ALLOW_ADMIN_USER_PASSWORD_AUTH<TAB>ALLOW_CUSTOM_AUTH`).
+printf '%s' "$resp" | grep -oiE '(^|[[:space:]"]|\\[nrt])[^[:space:]"\\]*(pass(word)?|pwd|secret)[A-Za-z0-9_.-]*(	|\\t)[^#$<[%{(`.*"\\[:space:]][^	"\\[:space:]]{3,}((	|\\t)[^	\\]{0,40}){0,2}' \
+  | sed -E 's/^([[:space:]"]|\\[nrt])//' \
+  | grep -viE '^[^	\\]*(	|\\t)(null|none|true|false|sensitive(=[A-Za-z]+)?|\*+|python[0-9.]+|nodejs[0-9.]+x?|dotnet[0-9a-z.]*|java[0-9.]+(\.al2)?|ruby[0-9.]+|go1\.x|provided(\.al2(023)?)?)((	|\\t)|$)' \
+  | grep -vE '^([A-Z]+_)*PASSWORD_AUTH(	|\\t)' \
   | grep -vE '^(feature|bugfix|hotfix|release|origin|refs)/' \
   | grep -qviE '(	|\\t)<(hidden|sensitive|masked|redacted)[^>]*>' && hits="${hits}credential-named TSV row (<name>-password<TAB><value>); "
 [ -n "$hits" ] || exit 0

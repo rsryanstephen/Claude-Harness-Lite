@@ -55,7 +55,7 @@ scan_referenced_scripts() {
     # text is not inlined (false denies 2026-11-10, a49ed07a/cdeda3d8). Segment head = first word
     # after a separator. Conservative: any pipe INTO a non-viewer (`cat x.sql | psql`) disables it.
     local readers=' cat head tail nl less more grep rg wc diff ls stat file cp mv sed awk '
-    local seg_head='' new_seg=1 view_ok=1 w after_pipe=''
+    local seg_head='' new_seg=1 view_ok=1 w after_pipe='' seg_noexec=''
     for w in $cmd; do
         case "$w" in '|') after_pipe=1; continue ;; esac
         if [ -n "$after_pipe" ]; then
@@ -67,8 +67,11 @@ scan_referenced_scripts() {
 
     for tok in $cmd; do
         case "$tok" in '|'|'||'|'&&'|';'|'&'|'('|'$(') new_seg=1; continue ;; esac
-        if [ -n "$new_seg" ]; then seg_head="${tok#\$(}"; seg_head="${seg_head#(}"; new_seg=''; fi
+        if [ -n "$new_seg" ]; then seg_head="${tok#\$(}"; seg_head="${seg_head#(}"; new_seg=''; seg_noexec=''; fi
+        # `bash -n x.sh` only parses (psql-write-gate denied a syntax check of a check-gates.sh copy, 2026-11-19).
+        case "$seg_head:$tok" in bash:-n|sh:-n) seg_noexec=1 ;; esac
         case "$tok" in *';'|*'&&'|*'|') new_seg=1 ;; esac
+        [ -n "$seg_noexec" ] && continue
         if [ -n "$view_ok" ] && [ "$tok" != "$seg_head" ]; then
             case "$readers" in *" $seg_head "*) continue ;; esac
         fi

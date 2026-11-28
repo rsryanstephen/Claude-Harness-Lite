@@ -397,6 +397,25 @@ if (Test-Path -LiteralPath $settingsPath) {
   Write-Host "[settings] settings.json created (personal keys -- model/theme/etc -- never touched)" -ForegroundColor Green
 }
 
+# Background sessions (`claude --bg`, agent view) refuse Edit/Write in a shared checkout until the
+# session isolates; for the Claude folder and the harness clone that pushed agents into
+# EnterWorktree on a clone-side tree, which asks the user ("permission-root relocation ... outside
+# .claude/worktrees/"). User, 2026-11-24: no approval for this in any edition. Harness work isolates
+# with scripts/worktree-add.sh instead, so both repos opt out of the guard. Gitignored local
+# settings; only this one key is ever added.
+foreach ($localSettings in @((Join-Path $ClaudeDir '.claude\settings.local.json'), (Join-Path $repoRoot '.claude\settings.local.json'))) {
+  $ls = @{}
+  if (Test-Path -LiteralPath $localSettings) { $ls = Get-Content -LiteralPath $localSettings -Raw | ConvertFrom-Json -AsHashtable }
+  if (-not $ls.ContainsKey('worktree')) { $ls['worktree'] = @{} }
+  if ($ls['worktree']['bgIsolation'] -ne 'none') {
+    $ls['worktree']['bgIsolation'] = 'none'
+    $lsDir = Split-Path -Parent $localSettings
+    if (-not (Test-Path -LiteralPath $lsDir)) { New-Item -ItemType Directory -Path $lsDir -Force | Out-Null }
+    [System.IO.File]::WriteAllText($localSettings, ($ls | ConvertTo-Json -Depth 20), (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "[settings] $localSettings -- worktree.bgIsolation none (background sessions edit in place)" -ForegroundColor Green
+  }
+}
+
 # ---------------------------------------------------------------------------
 # Job 3: add config blocks/keys that harness-config.example.json has and the live
 # harness-config.json lacks (a block added to the example after this machine was set up).

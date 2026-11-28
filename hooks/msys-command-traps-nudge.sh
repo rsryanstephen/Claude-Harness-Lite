@@ -32,9 +32,11 @@ binary_jq() { printf '%s' "$flat" | grep -qE '\bjq\b[^;|]*[[:space:]](-[A-Za-z]*
 # Raw output (-r, -j, combined like -rc) is the only kind whose \r reaches a value.
 raw_jq_into_jq() { printf '%s' "$flat" | grep -qE '\bjq\b[^;|]*([[:space:]]-[A-Za-z]*[rj][A-Za-z]*|--raw-output|--join-output)[^;|]*\|[^;]*\bjq\b'; }
 jqr_ref1=""; jqr_ref2=""
+# Only true on jq < 1.6 (this box: 1.5rc1); asked only when the flag is in the command.
+jq_old() { case "$(jq --version 2>/dev/null)" in jq-1.[0-5]*) return 0 ;; esac; return 1; }
 case "$flat" in
-  *--slurpfile*) notes="jq --slurpfile is unsupported on this box (jq 1.5rc1, exits 2) -- read the second document on stdin, or use --argfile. " ;;
-  *--rawfile*)   notes="jq --rawfile is unsupported on this box (jq 1.5rc1, 'Unknown option') -- jq -Rs the file into a JSON string and pass it with --argfile (create-bitbucket-pr.sh, 2026-11-05). " ;;
+  *--slurpfile*) jq_old && notes="jq --slurpfile is unsupported on this box ($(jq --version 2>/dev/null | tr -d '\r'), exits 2) -- read the second document on stdin, or use --argfile. " ;;
+  *--rawfile*)   jq_old && notes="jq --rawfile is unsupported on this box ($(jq --version 2>/dev/null | tr -d '\r'), 'Unknown option') -- jq -Rs the file into a JSON string and pass it with --argfile (create-bitbucket-pr.sh, 2026-11-05). " ;;
 esac
 if printf '%s' "$flat" | grep -qE '\bjq\b[^;|]*\|[^;]*\bjq\b'; then
   case "$flat" in
