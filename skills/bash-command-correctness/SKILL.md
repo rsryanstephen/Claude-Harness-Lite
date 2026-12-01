@@ -43,6 +43,11 @@ arg list as a quoted array (`"${arr[@]}"`) rather than an unquoted string.
 - Line-by-line `jq -R` (no `-s`), also `fromjson?` on raw input: prints NOTHING, exit 0, on a file or a
   pipe (2026-11-11, a Stop hook's transcript scan matched zero lines). Pre-filter lines in the shell
   (`grep`/`sed`) and hand jq whole JSON lines, or slurp with `-Rs`.
+- `with_entries`/`from_entries` turn a `false` value into **null** (built with `//`). Re-sending a
+  config through `with_entries(select(.value != null))` nulls every `false` setting (2026-11-27:
+  Cognito client payload, CLI refused it). Use `to_entries | map(select(.value != null)) |
+  map({(.key): .value}) | add`, then diff payload vs source before any write.
+- No `todate`: `date -u -d "@$((ms / 1000))" +%FT%TZ` in the shell instead.
 
 ## `IFS=$'\t' read` COLLAPSES runs of tabs — empty column shifts every later field left
 

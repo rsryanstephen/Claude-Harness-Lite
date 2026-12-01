@@ -155,31 +155,32 @@ fi
 head_branch="$(git -C "$target_dir" rev-parse --abbrev-ref HEAD 2>/dev/null)"
 repo_name="$(basename "$root")"
 
-if [ -n "$gate" ]; then
-  # GATE mode. The ledger keeps one row per (repo, session), so this session still knows the
-  # branch IT last acted on, and every other session stays visible whoever acted last.
-  mine="$(claims_of "$root" "$sid")"
-  my_branch="${mine%%	*}"
-  if [ -n "$my_branch" ] && [ -n "$head_branch" ] && [ "$head_branch" != "$my_branch" ] \
-     && { is_git_cmd 'commit' || is_git_cmd 'push'; }; then
-    warn="${warn:+$warn
+# Per-session checks, BOTH modes (user 2026-12-01: the full editions warn on every switch too; was gate
+# mode only). The ledger keeps one row per (repo, session), so this session still knows the branch IT
+# last acted on, and every other session stays visible whoever acted last. Gate mode denies, warn mode warns.
+mine="$(claims_of "$root" "$sid")"
+my_branch="${mine%%	*}"
+if [ -n "$my_branch" ] && [ -n "$head_branch" ] && [ "$head_branch" != "$my_branch" ] \
+   && { is_git_cmd 'commit' || is_git_cmd 'push'; }; then
+  warn="${warn:+$warn
 
 }THE BRANCH MOVED UNDER YOU. You last acted in $repo_name on \"$my_branch\"; the clone is now on \"$head_branch\", so something else switched it, and this commit or push would land on \"$head_branch\". Do not commit here: continue in your own tree (bash ${CLAUDE_CONFIG_DIR:-~/.claude}/scripts/worktree-add.sh $root <slug> $my_branch), or tell the user what happened."
-  fi
-  # Any switch in a clone another LIVE session is working in -- also while the clone is still
-  # on that session's branch, which is the usual case and the one that moves its files.
-  if switches_branch; then
-    while IFS='	' read -r o_sid o_branch o_when; do
-      [ -n "$o_sid" ] || continue
-      session_is_live "$o_sid" || continue
-      warn="${warn:+$warn
+fi
+# Any switch in a clone another LIVE session is working in -- also while the clone is still
+# on that session's branch, which is the usual case and the one that moves its files.
+if switches_branch; then
+  while IFS='	' read -r o_sid o_branch o_when; do
+    [ -n "$o_sid" ] || continue
+    session_is_live "$o_sid" || continue
+    warn="${warn:+$warn
 
 }ANOTHER LIVE SESSION (${o_sid%%-*}) is working in this clone, on \"$o_branch\", last active $(claims_describe_age "$o_when") ago. A clone has one working tree, so switching branches here switches that session's files too, and it would go on committing onto whatever is checked out. Take your own tree instead and work there:  bash ${CLAUDE_CONFIG_DIR:-~/.claude}/scripts/worktree-add.sh $root <slug> <branch>"
-      break
-    done <<OEOF
+    break
+  done <<OEOF
 $(claims_others "$root" "$sid")
 OEOF
-  fi
+fi
+if [ -n "$gate" ]; then
   [ -n "$warn" ] || exit 0
   emit_warn
   exit 0

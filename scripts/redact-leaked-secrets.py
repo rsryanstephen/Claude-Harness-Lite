@@ -46,6 +46,12 @@ PATTERNS = [
     # JSON forms, in case a value was captured as a field rather than a printed line
     (re.compile(r'("(?:AWS_SECRET_ACCESS_KEY|APP_PASSWORD|OCTOPUS_CLI_API_KEY)"\s*:\s*")[^"]+'), r"\1[REDACTED]"),
     (re.compile(r'("(?:Proposed)?Password"\s*:\s*")[^"]+'), r"\1[REDACTED]"),
+    # prose form: an admin pasting a new user's Cognito temp password into chat ("Temporary Password: X",
+    # Slack search result, 2026-11-28; "temp password: X", Slack DM read, 2026-11-30). Value = shortest run
+    # up to whitespace, a quote, or an escaped \n or an escaped quote (plain or JSONL-escaped), so an escaped
+    # backslash inside the value is kept and the JSON line stays valid. Already-redacted values and leading
+    # spaces are left alone.
+    (re.compile(r"(?i)(temp(?:orary)? password\s*:\s*)(?!\s|\[REDACTED)(.+?)(?=\\\\n|\\n|\\\"|\s|\"|$)"), r"\1[REDACTED]"),
 ]
 
 # By VALUE: every credential-named env var's own value, wherever it appears (bare, quoted,

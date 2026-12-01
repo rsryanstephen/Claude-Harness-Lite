@@ -65,8 +65,9 @@ if printf '%s' "$flat" | grep -qE '\bschtasks(\.exe)?\s+/[a-z]' && ! printf '%s'
 fi
 # aws.exe arg starting with / (log-group names: /aws/ecs/x) -> MSYS rewrites it to
 # C:/Program Files/Git/aws/...; put-retention-policy failed its regex, create-log-group
-# "failed" silently (2026-10-20).
-if printf '%s' "$flat" | grep -qE "(^|[;&|(]|[[:space:]])aws(\.exe)?[[:space:]][^;&|]*[[:space:]=][\"']?/[A-Za-z]" \
+# "failed" silently (2026-10-20). Redirect targets (`< /dev/null`, `2>/tmp/x`) are the shell's,
+# never aws's -- stripped first (false fire 2026-11-30).
+if printf '%s' "$flat" | sed -E 's/[0-9]*[<>]+&?[[:space:]]*[^[:space:];&|]+//g' | grep -qE "(^|[;&|(]|[[:space:]])aws(\.exe)?[[:space:]][^;&|]*[[:space:]=][\"']?/[A-Za-z]" \
    && ! printf '%s' "$flat" | grep -q 'MSYS_NO_PATHCONV=1'; then
   notes="${notes}An aws argument starts with / (e.g. a /aws/... log-group name): MSYS rewrites it into a Windows path before aws.exe sees it -- prefix the command with MSYS_NO_PATHCONV=1. "
 fi

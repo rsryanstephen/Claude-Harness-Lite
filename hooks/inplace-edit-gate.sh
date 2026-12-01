@@ -49,11 +49,13 @@ case "$head_region" in *.claude*) : ;; *) exit 0 ;; esac
 # Single-quoted strings without `.claude` are blanked first: `sed -i 's|a|b|' ~/.claude/x`
 # split on its own `|` delimiters, so the path landed in a sed-less segment and the edit
 # passed -- the 2026-10-12 harness-gaps.md detach. Quoted paths are kept.
+# `~/.claude/jobs/` (bg-job temp) and `~/.claude/scratch/` are real folders, no link to break.
 seg_region="$(printf '%s' "$head_region" | perl -pe "s/'([^']*)'/index(\$1,'.claude')>=0 ? \"'\$1'\" : \"''\"/ge" 2>/dev/null)"
 [ -n "$seg_region" ] || seg_region="$head_region"
 if ! printf '%s' "$seg_region" | tr '\n' ';' \
   | grep -oE '(^|[|;&])[[:space:]]*(sed|perl)[[:space:]]+[^|;&]*' \
   | grep -E '(^|[|;&])[[:space:]]*(sed|perl)[[:space:]]+([^|;&]*[[:space:]])?(-[A-Za-z0-9]*i([[:space:]]|$|\.|[A-Za-z0-9_-])|--in-place)' \
+  | sed -E 's#[^[:space:]]*\.claude/(jobs|scratch)/[^[:space:]]*##g' \
   | grep -q '\.claude'
 then
   # `sed -i`/`perl -i` are not the only ways to unlink. `mv <src> <the link>` and

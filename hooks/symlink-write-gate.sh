@@ -43,6 +43,17 @@ real_norm="$(printf '%s' "$real" | sed -E 's#^/([a-zA-Z])/#\U\1:/#')"
 
 [ "$given_norm" != "$real_norm" ] || exit 0
 
+# ~/.claude ITSELF may be a link (moved to a Dev Drive, 2026-11-30): a path that still resolves
+# inside the real ~/.claude crossed no inner link -- leave it alone, or every harness write would
+# be re-spelled D:/.claude/... and the prefix-matching gates would stop recognising it. Inner
+# links (hooks/, skills/ ... into the harness repo) resolve OUTSIDE it and are still rewritten.
+claude_real="$(readlink -f "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" 2>/dev/null | sed -E 's#^/([a-zA-Z])/#\U\1:/#')"
+if [ -n "$claude_real" ]; then
+  case "$(printf '%s' "$real_norm" | tr '[:upper:]' '[:lower:]')" in
+    "$(printf '%s' "$claude_real" | tr '[:upper:]' '[:lower:]')"/*) exit 0 ;;
+  esac
+fi
+
 real_win="$(printf '%s' "$real_norm" | tr '/' '\134')"
 printf '%s' "$payload" | jq -c --arg real "$real_win" '{
   hookSpecificOutput: {
