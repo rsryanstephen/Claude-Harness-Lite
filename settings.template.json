@@ -172,6 +172,18 @@
         ]
       },
       {
+        "matcher": "EnterWorktree",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/hook-run.sh\" \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/hooks/enter-worktree-path-gate.sh\"",
+            "shell": "bash",
+            "timeout": 10,
+            "statusMessage": "Checking the worktree switch needs no approval"
+          }
+        ]
+      },
+      {
         "matcher": "Read|Grep",
         "hooks": [
           {
