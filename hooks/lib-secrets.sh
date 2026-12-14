@@ -38,3 +38,4 @@ curl_as() {
   printf 'user = "%s"\n' "$cred" | curl -K - "$@"
 }
 export -f curl_as 2>/dev/null
+

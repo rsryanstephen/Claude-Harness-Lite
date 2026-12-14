@@ -25,6 +25,9 @@ import sys
 
 PATTERNS = [
     # value-shaped, safe to match anywhere
+    # Secrets Manager key pair {"AKIA...":"<40-char secret>"} (2026-12-09: id redacted, secret left).
+    # Before the AKIA rule; also after an earlier sweep took the id. \\* = JSONL-escaped quotes.
+    (re.compile(r"((?:AKIA[0-9A-Z]{16}|\[REDACTED-AWS-ACCESS-KEY-ID\])\\*\"\s*:\s*\\*\")([A-Za-z0-9/+]{40})(?![A-Za-z0-9/+=])"), r"\1[REDACTED]"),
     (re.compile(r"AKIA[0-9A-Z]{16}"), "[REDACTED-AWS-ACCESS-KEY-ID]"),
     (re.compile(r"API-[A-Z0-9]{20,}"), "[REDACTED-OCTOPUS-API-KEY]"),
     # signed JWT (Cognito ?jwt= in a browser URL, 2026-11-08): header AND payload both `eyJ`

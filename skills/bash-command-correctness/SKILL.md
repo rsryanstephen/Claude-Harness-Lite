@@ -19,7 +19,9 @@ obviously match (AWS "must satisfy regular expression pattern").
 Fix: `MSYS_NO_PATHCONV=1` on the call. Pipelines: each command gets its own env — prefixing only
 the first doesn't protect a downstream `jq --arg`; `export` once at the top of the script that
 needs it. Never export session-wide: another native exe (e.g. `jq.exe` opening a config path) then
-gets the same mangled `/c/...` and fails.
+gets the same mangled `/c/...` and fails. Under it: `curl.exe -o /dev/null` → curl 23 AFTER a
+successful request (reads as failure), `jq.exe /c/x.json` → cannot open. Use shell redirects
+(`> /dev/null`, `jq . < /c/x.json`) or `cygpath -m` paths (2026-12-08).
 
 ## A value read out of `jq` carries `\r` — strip it before a native exe sees it
 
@@ -217,6 +219,9 @@ standalone file. Edit lands outside the repo, git sees nothing, copies diverge s
 
 Confirmed live 2026-08-17 on `harness-gaps.md`: `sed -i` "succeeded", file held the new text,
 `git status` clean, `Get-Item` showed `LinkType` empty. **Gate-backed**: `inplace-edit-gate.sh`.
+**Worse on a file a running process holds open** (background `bash script.sh` keeps its script
+open): rename failed `Permission denied`, original GONE, temp gone too (2026-12-09, job-tmp
+script, not a link). Stop the process first, then Edit/Write.
 
 Use the **Edit tool**, or write through the resolved repo path. Suspect it whenever an edit appears
 to work but `git status` shows the file clean:
@@ -229,6 +234,12 @@ powershell -c "Copy-Item <local> <repo> -Force; Remove-Item <local> -Force;
   New-Item -ItemType SymbolicLink -Path <local> -Target <repo>"
 ```
 
+
+## `GROUPS=(...)` is a silent no-op — bash reserves the name
+
+`GROUPS` = bash's own array of the user's numeric group ids; assigning to it does nothing, no
+error. `${GROUPS[@]}` then expands to gids (2026-12-09: aws got them as replication-group ids,
+every poll `InvalidParameterValue`). Name script arrays anything else (`RGS`, `IDS`).
 
 ## Probing a variable prints it
 

@@ -43,9 +43,10 @@ there, so two profiles never share claims or state.
 | `grep-memory-gate.sh` | before a shell call | Refuses a recursive grep without `-I`. See the `grep-usage` skill. |
 | `substitution-stdin-hang-gate.sh` | before a shell call | Refuses a filter whose only file operands come from an unquoted `$(...)`: an empty result makes it wait on stdin forever. |
 | `short-path-gate.sh` | before a shell call | Refuses a path with an 8.3 short-name segment (`NAME~1`). Use the long path. |
+| `default-mode-scratch-gate.sh` | before a shell call | Outside auto mode, refuses a shell write into `scratch/` of the Claude folder: it would stop for a manual "sensitive file" approval. Write to the session scratchpad instead. |
 | `msys-command-traps-nudge.sh` | before a Bash call | Refuses two Git Bash traps that give a wrong answer with no error: raw `jq` output piped into `jq` or a `while read` loop with no `tr -d '\r'` or `-b` (Windows jq writes CRLF), and `TZ=<Area/City> date` (prints UTC). Passes with `USER_SAID_SO=1`. |
 | `subagent-model-tiering-gate.sh` | before an Agent call | Refuses a subagent call whose prompt has no word cap for the report. Add one and send it again. |
-| `notify-sound.sh` | Stop, Notification | Plays one tone when a reply is finished and another when the session needs the user. |
+| `notify-sound.sh` | Stop, Notification | Plays one tone when a reply is finished and another when the session needs the user. Off switch: `user.notifySounds` in harness-config.json (the API-error-stall alert is never switchable). |
 | `statusline.sh` | status line | Draws `model \| ctx:% \| 5h:% \| wk:%` under the prompt (amber at 60/75%, red at 80/90%). Writes nothing. |
 
 Also in force: the deny list in `settings.json` (force-push, `curl | sh`, reading `.env`, and

@@ -18,15 +18,18 @@ if [ -n "${REDACT_SWEEP_ROOTS:-}" ]; then
 fi
 
 # One default sweep at a time: two rewriting the same transcript can undo each other's redactions
-# (2026-11-28). Wait up to REDACT_LOCK_WAIT s (default 600), then skip; a lock older than 60 min
-# belongs to a dead run and is taken over.
+# (2026-11-28). Wait up to REDACT_LOCK_WAIT s (default 600), then QUEUE: drop $DIRTY, and the
+# holder sweeps once more when it ends (a 30+ min holder used to make every waiter skip,
+# 2026-12-03). The holder touches the lock per pass; one untouched 60 min = dead run, taken over.
 . "$HERE/../hooks/lib-claude-paths.sh"
 LOCK="$(hstate secrets redact-sweep.lock)"
+DIRTY="$LOCK.dirty"
 _waited=0
 until mkdir "$LOCK" 2>/dev/null; do
     if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null; continue; fi
     if [ "$_waited" -ge "${REDACT_LOCK_WAIT:-600}" ]; then
-        echo "redact-leaked-secrets.sh: another sweep still holds $LOCK after ${_waited}s -- SKIPPED, run it again when that one ends." >&2
+        : > "$DIRTY"
+        echo "redact-leaked-secrets.sh: another sweep still holds $LOCK after ${_waited}s -- QUEUED: that sweep runs once more when it ends, nothing more to do here." >&2
         exit 3
     fi
     sleep 5; _waited=$((_waited + 5))
@@ -50,4 +53,13 @@ done
 # it here, before scanning, so the nightly sweep stops re-redacting the same stdin copies.
 find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/scratch/hook-run" -maxdepth 1 -type f -mmin +60 -delete 2>/dev/null
 
-python "$HERE/redact-leaked-secrets.py" "${DEFAULTS[@]}" "$@"
+rm -f "$DIRTY"
+python "$HERE/redact-leaked-secrets.py" "${DEFAULTS[@]}" "$@"; rc=$?
+# Queued by a waiter during that pass -> one more (bounded: 3).
+for _ in 1 2 3; do
+    [ -e "$DIRTY" ] || break
+    rm -f "$DIRTY"; touch "$LOCK"
+    echo "redact-leaked-secrets.sh: re-sweeping for a queued request" >&2
+    python "$HERE/redact-leaked-secrets.py" "${DEFAULTS[@]}" "$@"; rc=$?
+done
+exit "$rc"

@@ -50,6 +50,27 @@ _msg="$(printf '%s' "$payload" | jq -r '.message // empty' 2>/dev/null)"
 _tr_path="$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)"
 _logfile="$(hstate logs notify-sound.log)"
 
+# Off switch: user.notifySounds.turnFinished (Stop) / .needsInput (Notification) in
+# harness-config.json. Only an explicit `false` silences -- missing key/file = on. NOT `// true`:
+# jq's `//` treats false as missing and would re-enable it. Under `.user` on purpose: a
+# shared-config fetch preserves only that block. Logged so "why no tone?" stays answerable.
+# NEVER switchable (2026-12-08): the API-error-stall chime. A turn that dies on a 529 gets
+# no Stop, so that chime is the only cue. So needsInput=off does not exit here for
+# an idle-timer Notification -- it falls through to the stall detection below, and only exits
+# (`_needs_off`, checked after it) when that finds no stall. turnFinished=off exits now: a stalled
+# turn never fires Stop, so that switch can't touch the stall alert.
+_kind=needsInput; [ "${1:-}" = "stop" ] && _kind=turnFinished
+_on="$(jq -r --arg k "$_kind" 'if .user.notifySounds[$k] == false then "off" else "on" end' \
+  "${HR_CONFIG_FILE:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/harness-config.json}" 2>/dev/null | tr -d '\r')"
+_off_log() { printf '%s\n' "$(date +%Y-%m-%dT%H:%M:%S) ${1:-notification} sid=${_sid:-?} [off: user.notifySounds.$_kind=false]" >> "$_logfile" 2>/dev/null; }
+_needs_off=""
+if [ "$_on" = "off" ]; then
+  case "$_kind:$_msg" in
+    needsInput:*"waiting for your input"*) _needs_off=1 ;;   # could be a stall: decide after detection
+    *) _off_log "$@"; exit 0 ;;
+  esac
+fi
+
 # Suppress Claude Code's ~60s idle-timer re-notification ("Claude is waiting for your
 # input", observed firing ~60-75s after a turn's own Stop already dinged) -- user wants
 # tones ONLY for a turn finishing or a genuine ask (permission / plan approval /
@@ -217,6 +238,13 @@ EOF
     done
     [ -n "$bg_live" ] && suppress=1
   fi
+fi
+
+# needsInput=off, idle-timer Notification: the stall detection above has run. A confirmed API-error
+# stall (api_error_status = a real status) is NEVER switchable -- it falls through and chimes.
+# Anything else (no stall, or transcript unresolvable = not a confirmed stall) honours the switch.
+if [ -n "$_needs_off" ]; then
+  case "$api_error_status" in ""|"false"|"check-skipped") _off_log "$@"; exit 0 ;; esac
 fi
 
 logline="$(date +%Y-%m-%dT%H:%M:%S) ${1:-notification} sid=${_sid:-?}${_msg:+ msg=\"$_msg\"}${headless:+ [headless]}${bg_live:+ [bg-live: $bg_live]}${bg_check_err:+ [bg-check-error rc=$bg_check_err]}${suppress:+ [suppressed]}"

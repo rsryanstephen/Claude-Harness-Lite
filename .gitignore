@@ -2,7 +2,6 @@ hooks/sandbox-allow.log
 *.log
 node_modules
 **/__pycache__
-/demo/
 # real config values, UNTRACKED (per-machine, personal).
 # The example file stays tracked as the schema; install.ps1 seeds a fresh clone from it.
 /harness-config.json

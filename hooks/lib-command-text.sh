@@ -70,6 +70,39 @@ command_text_stripped() {
   command_without_heredoc_bodies | sed -e "s/'[^']*'//g" | tr -d '\042'
 }
 
+# claude_dir_write_candidates <command-text>: every WRITE-shaped path under a `.claude` dir the
+# command names, one per line, unexpanded ($HOME/~ left as typed). A plain read never matches.
+# ONE parser, shared by every gate that needs to know where a command writes under `.claude`.
+# Two shapes, `\K` resets the match start past the operator so the captured candidate is just
+# the path (avoids PCRE's fixed-width lookbehind limit, since `>` and `>>` differ in width):
+#   1. redirect:      `>` or `>>` followed by a path
+#   2. write command: touch/mkdir/mv/cp/tee, then a path later in the same segment
+# Path may be quoted ("$HOME/..." or '$HOME/...') -- \K after an optional quote so the quote is
+# never part of the candidate, and the char class excludes quotes/whitespace/separators so a
+# trailing quote can't leak in either. grep -oP keeps this to a few forks, not one per token.
+# Callers pass command_scan_region's output (heredoc bodies are DATA, not commands).
+claude_dir_write_candidates() {
+  local head_region="$1" path_pat
+  path_pat="[\"']?\K(\\\$HOME|~|[A-Za-z]:|/[a-zA-Z])[^\\s;&|\"']*\\.claude[^\\s;&|\"']*"
+  { printf '%s' "$head_region" | grep -oP ">{1,2}\s*${path_pat}" 2>/dev/null
+    # TWO greps, not one: a single non-greedy `\b(verb)\b[^;&|]*?${path_pat}` stops at the
+    # FIRST .claude path after the verb -- for `cp`/`mv` that is the SOURCE, and the
+    # DESTINATION was never examined at all. Confirmed real miss (2026-09-01): `cp $HOME/.claude/settings.json $HOME/.claude/settings.json.bak` was
+    # ALLOWED, because the allowlisted source cleared the check and the loop
+    # never saw the new file being created. So: isolate the segment from the write verb
+    # onward, then extract EVERY .claude path in it. Testing all of them can deny on a
+    # source that is itself clutter -- a confusing message, never a wrong outcome, and
+    # far better than the silent miss in a gate that fails open everywhere else.
+    printf '%s' "$head_region" | grep -oP "\b(touch|mkdir|tee)\b[^;&|]*" 2>/dev/null \
+      | grep -oP "${path_pat}" 2>/dev/null
+    # cp/mv: only the LAST path is a destination. Testing the source too denied the
+    # `mv` that was REMOVING a stray top-level file (its source is, by definition, the
+    # clutter this gate names) -- the gate blocked its own remediation (2026-09-18).
+    printf '%s' "$head_region" | grep -oP "\b(mv|cp)\b[^;&|]*" 2>/dev/null \
+      | while IFS= read -r seg; do printf '%s' "$seg" | grep -oP "${path_pat}" 2>/dev/null | tail -1; done
+  } | sort -u
+}
+
 command_scan_region() {
   local cmd="$1" nobody
   case "$cmd" in

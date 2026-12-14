@@ -10,6 +10,7 @@
 20	parallel-fanout-gate.sh	-
 20	unanalyzable-script-gate.sh	-
 20	short-path-gate.sh	-
+20	default-mode-scratch-gate.sh	-
 20	msys-command-traps-nudge.sh	-
 20	substitution-stdin-hang-gate.sh	-
 10	dotfile-secret-print-gate.sh	-
