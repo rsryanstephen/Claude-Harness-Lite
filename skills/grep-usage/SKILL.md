@@ -13,9 +13,11 @@ Confirmed real: unscoped recursive `grep -r` over binary build output (bin/obj D
 It's ripgrep-backed — skips binaries automatically, respects `.gitignore`,
 `head_limit`/`glob`/`type` bound the result size. This is the default, not a fallback.
 
-**`rg` is NOT installed on this machine** (confirmed) — don't suggest installing it or
-assume it's available as a raw shell command; the `Grep` tool already gives ripgrep's
-behavior without needing the CLI binary on PATH.
+**`rg` = shell FUNCTION in the Bash tool, not a binary on PATH** — wraps Claude Code's bundled
+ripgrep (`ARGV0=rg ~/.local/bin/claude.exe`). Works inline; inside `bash script.sh` →
+`rg: command not found`, silently 0 hits if stderr hidden (2026-12-10). In a script, first line:
+`rg() { ARGV0=rg "$HOME/.local/bin/claude.exe" "$@"; }`. Never suggest installing it. Options
+(`--glob`) go BEFORE `--`: after it they become paths, filter dropped.
 
 ## A NEGATIVE result is not proof — check it before acting on it
 

@@ -85,22 +85,22 @@ done
 # all gate runs, nearly every one exiting after its own scan found nothing.
 # build-needle-cache.sh now drops those root alternatives and the script text is matched
 # here instead, so a gate runs only when its real keyword appears in the command OR the
-# script. Mirrors the lib's resolution ($HOME/~ forms, scratch roots only, 64 KB cap) with
+# script. Mirrors the lib's resolution ($HOME/~ forms, its scan roots only, 64 KB cap) with
 # builtins: no fork. Only the part before tool_response is tokenised -- a PostToolUse
-# payload can carry 30 KB of command output.
+# payload can carry 30 KB of command output. Roots = the lib's (runbooks + job tmp, 2026-12-10).
 case "$np" in
-  *scratch*|*Temp/claude*|*Temp\\claude*|*Temp\\\\claude*|*temp/claude*)
+  *scratch*|*Temp/claude*|*Temp\\claude*|*Temp\\\\claude*|*temp/claude*|*harness-state*runbooks*|*.claude*jobs*)
     _head="${np%%\"tool_response\"*}"
     set -f
     _q='"'
     for _tok in $_head; do
-      case "$_tok" in *scratch*|*Temp/claude*|*Temp\\claude*|*Temp\\\\claude*|*temp/claude*) ;; *) continue ;; esac
+      case "$_tok" in *scratch*|*Temp/claude*|*Temp\\claude*|*Temp\\\\claude*|*temp/claude*|*harness-state*runbooks*|*.claude*jobs*) ;; *) continue ;; esac
       # The token is raw JSON: the command's own quotes arrive escaped, a bare quote is the
       # string boundary, and the last token drags `","description":"...` along with it. Cut
       # at the bare quotes either side of the scratch root (escaped ones parked in \1 first).
       _c="${_tok//\\\"/$'\1'}"
       _c="${_c//\\\\//}"          # JSON-escaped backslashes -> /
-      for _r in scratch Temp/claude temp/claude; do
+      for _r in scratch Temp/claude temp/claude harness-state/runbooks .claude/jobs; do
         case "$_c" in *"$_r"*) ;; *) continue ;; esac
         _b="${_c%%"$_r"*}"; _a="${_c#*"$_r"}"
         _b="${_b##*\"}"; _a="${_a%%\"*}"

@@ -67,10 +67,11 @@ printf '%s' "$resp" | grep -oE '(^|[^A-Za-z0-9_]|\\[nrt])[A-Za-z_][A-Za-z0-9_]*(
 # runtime column (`aws lambda list-functions --output text`), and Cognito auth-flow names
 # (`ALLOW_ADMIN_USER_PASSWORD_AUTH<TAB>ALLOW_CUSTOM_AUTH`). Status/flag words neither (gaps pass
 # 2026-12-01): a Jira summary ending "passwords" + its status column, Cognito
-# `ForgotPassword<TAB>InProgress`, Bitbucket `secured=false`.
+# `ForgotPassword<TAB>InProgress`, Bitbucket `secured=false`, IAM simulate verdicts
+# (`secretsmanager:GetSecretValue<TAB>implicitDeny`, 2026-12-10).
 printf '%s' "$resp" | grep -oiE '(^|[[:space:]"]|\\[nrt])[^[:space:]"\\]*(pass(word)?|pwd|secret)[A-Za-z0-9_.-]*(	|\\t)[^#$<[%{(`.*"\\[:space:]][^	"\\[:space:]]{3,}((	|\\t)[^	\\]{0,40}){0,2}' \
   | sed -E 's/^([[:space:]"]|\\[nrt])//' \
-  | grep -viE '^[^	\\]*(	|\\t)(null|none|true|false|(sensitive|secured)(=[A-Za-z]+)?|\*+|open|done|closed|cancell?ed|blocked|review|ready|test|qa|pass|fail(ed)?|inprogress|succeeded|python[0-9.]+|nodejs[0-9.]+x?|dotnet[0-9a-z.]*|java[0-9.]+(\.al2)?|ruby[0-9.]+|go1\.x|provided(\.al2(023)?)?)((	|\\t)|$)' \
+  | grep -viE '^[^	\\]*(	|\\t)(null|none|true|false|(sensitive|secured)(=[A-Za-z]+)?|\*+|open|done|closed|cancell?ed|blocked|review|ready|test|qa|pass|fail(ed)?|inprogress|succeeded|allowed|(implicit|explicit)deny|python[0-9.]+|nodejs[0-9.]+x?|dotnet[0-9a-z.]*|java[0-9.]+(\.al2)?|ruby[0-9.]+|go1\.x|provided(\.al2(023)?)?)((	|\\t)|$)' \
   | grep -vE '^([A-Z]+_)*PASSWORD_AUTH(	|\\t)' \
   | grep -vE '^(feature|bugfix|hotfix|release|origin|refs)/' \
   | grep -qviE '(	|\\t)<(hidden|sensitive|masked|redacted)[^>]*>' && hits="${hits}credential-named TSV row (<name>-password<TAB><value>); "

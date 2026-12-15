@@ -107,7 +107,7 @@ extract() {
     | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' \
     | grep -v '^$' \
     | grep -vx '\*' \
-    | grep -vE 'scratch|[Tt]emp(/|\\+)claude' \
+    | grep -vE 'scratch|[Tt]emp(/|\\+)claude|runbooks|claude[*]jobs' \
     | sort -u \
     | paste -sd '|' -)"
   [ -n "$pats" ] || return 1

@@ -20,7 +20,7 @@ IFS= read -r -d '' payload || true
 # forks. False positives (e.g. "grep" in prose) just fall through to the unchanged
 # full logic. Process spawns cost ~60ms each on this machine (Sysmon/Intune tax),
 # so the common no-grep case dropping from 5 forks to 0 matters on every Bash call.
-case "$payload" in *grep*|*scratch*|*Temp/claude*|*Temp\\claude*) ;; *) exit 0 ;; esac
+case "$payload" in *grep*|*scratch*|*Temp/claude*|*Temp\\claude*|*harness-state*runbooks*|*.claude*jobs*) ;; *) exit 0 ;; esac
 tool="$(printf '%s' "$payload" | jq -r '.tool_name // empty')"
 command="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty')"
 

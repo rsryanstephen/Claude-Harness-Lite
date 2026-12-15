@@ -1,6 +1,6 @@
 ---
 name: bash-command-correctness
-description: A Bash/PowerShell command RAN but output was wrong, empty, truncated or corrupted, or it edited the wrong file (git-bash on Windows). Use when output is empty or garbled, a heredoc or here-string didn't land as written, a backgrounded job's log is empty, a path handed to a native exe (aws.exe, jq.exe) or to node was mangled or ENOENT'd, non-ASCII became ? or a replacement char, `python3` errored, or BEFORE any in-place edit (`sed -i`, `perl -i`) on a `~/.claude/` path.
+description: A Bash/PowerShell command RAN but output was wrong, empty, truncated or corrupted, or it edited the wrong file (git-bash on Windows). Use when output is empty or garbled, a heredoc or here-string didn't land as written, a backgrounded job's log is empty, `ps | grep` for a process's args finds nothing, a path handed to a native exe (aws.exe, jq.exe) or to node was mangled or ENOENT'd, non-ASCII became ? or a replacement char, `python3` errored, or BEFORE any in-place edit (`sed -i`, `perl -i`) on a `~/.claude/` path.
 ---
 
 # Bash command correctness (git-bash on Windows)
@@ -34,6 +34,12 @@ stripped-to-bare-id form gives "taskId length should be one of [32,36]" (a 32-ch
 
 Fix: `| tr -d '\r'` on the value, not just on the pipeline's final output, and build the
 arg list as a quoted array (`"${arr[@]}"`) rather than an unquoted string.
+
+Same trap, other producers: Windows `python -c 'print(...)'` and `aws ... --output text` also
+emit CRLF. `ids=$(python ...)` + `for id in $ids` -> every id but the LAST keeps `\r`
+(`$(...)` strips only the final newline) -> AWS `ValidationException ... regular expression
+pattern` on all but one; looks like a partial success (2026-12-10, lambda remove-permission
+18 of 19 rejected; ARN with `\r` -> "is not a valid load balancer ARN").
 
 ## jq 1.5 here: `error()` exits 0; non-ASCII literal in `split`/`index` never matches
 
@@ -143,6 +149,9 @@ Get-CimInstance Win32_Process -Filter "Name='bash.exe'" |
   Where-Object { $_.CommandLine -like '*<script-name>*' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 ```
+
+Is it running? git-bash `ps` prints NO arguments -> `ps -ef | grep '<args>'` always empty = false "not running".
+Check with the query above, `Select-Object ProcessId, ParentProcessId, CommandLine` in place of `Stop-Process`.
 
 ## `grep PATTERN $(find ...)` hangs forever when find matches nothing
 

@@ -14,6 +14,9 @@
 # throwaway DB scripts actually live. A committed application script is not scanned -- this
 # guards ad-hoc agent work, it is not a general static analyser, and reading arbitrary paths
 # named on every Bash call is a cost nobody asked for.
+# Widened 2026-12-10 (user), same reason -- where those scripts live NOW: harness-state/runbooks/
+# (durable helper scripts) and background jobs' .claude/jobs/<id>/tmp/. Three runbook DB
+# scripts doing role/row writes had passed unseen. Mirror any root change in dispatch.sh.
 #
 #   scan_referenced_scripts "<command text>"   -> echoes the contents of each scannable file
 #                                                 the command references (empty if none)
@@ -34,6 +37,9 @@ _scan_path_allowed() {
         # Session scratchpad (Claude Code temp root), either separator.
         */Temp/claude/*|*\\Temp\\claude\\*) return 0 ;;
         */temp/claude/*|*\\temp\\claude\\*) return 0 ;;
+        # Durable helper scripts, background-job temp scripts (2026-12-10).
+        */harness-state/runbooks/*|*\\harness-state\\runbooks\\*) return 0 ;;
+        */.claude/jobs/*/tmp/*|*\\.claude\\jobs\\*\\tmp\\*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -43,7 +49,7 @@ scan_referenced_scripts() {
 
     # Cheap pre-check: nothing that looks like a scannable root, do no work at all.
     case "$cmd" in
-        *scratch*|*Temp/claude*|*Temp\\claude*|*temp/claude*) : ;;
+        *scratch*|*Temp/claude*|*Temp\\claude*|*temp/claude*|*runbooks*|*jobs*) : ;;
         *) return 0 ;;
     esac
 
